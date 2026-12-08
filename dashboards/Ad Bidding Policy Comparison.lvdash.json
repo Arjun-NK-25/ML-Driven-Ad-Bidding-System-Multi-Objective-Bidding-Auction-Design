@@ -1,0 +1,2131 @@
+{
+  "datasets": [
+    {
+      "name": "policies",
+      "displayName": "Policy Comparison",
+      "queryLines": [
+        "SELECT policy, impressions, win_rate, clicks, conversions, spend, revenue, cpc, cpa, roas\n",
+        "FROM workspace.ad_bidding.policy_comparison"
+      ]
+    },
+    {
+      "name": "ab",
+      "displayName": "A/B Experiments",
+      "queryLines": [
+        "SELECT experiment, arm, bid_policy, impressions, clicks, conversions, spend, revenue, cpa, roas,\n",
+        "conv_rate_per_opp, z_score, p_value, srm_p, decision\n",
+        "FROM workspace.ad_bidding.ab_experiments"
+      ]
+    },
+    {
+      "name": "monthly",
+      "displayName": "ROAS Policy Monthly",
+      "queryLines": [
+        "SELECT CONCAT('M', LPAD(CAST(month AS STRING), 2, '0')) AS month, impressions, spend, conversions, revenue, cpa, roas\n",
+        "FROM workspace.ad_bidding.roas_policy_monthly\n",
+        "ORDER BY month"
+      ]
+    },
+    {
+      "name": "lambda_grid",
+      "displayName": "Lambda Tradeoff",
+      "queryLines": [
+        "SELECT lam, impressions, clicks, conversions, spend, cpa, roas, win_rate,\n",
+        "CAST(passes_cpa_cap AS STRING) AS passes_cpa_cap,\n",
+        "CASE WHEN role = '' THEN 'other λ' ELSE role END AS role\n",
+        "FROM workspace.ad_bidding.lambda_tradeoff"
+      ]
+    },
+    {
+      "name": "kpi_policy",
+      "displayName": "Offline KPIs",
+      "queryLines": [
+        "SELECT MAX(CASE WHEN policy = 'ml_conv' THEN conversions END) / MAX(CASE WHEN policy = 'incumbent_fixed' THEN conversions END) - 1 AS conv_lift,\n",
+        "1 - MAX(CASE WHEN policy = 'ml_conv' THEN cpa END) / MAX(CASE WHEN policy = 'incumbent_fixed' THEN cpa END) AS cpa_cut,\n",
+        "MAX(CASE WHEN policy = 'ml_roas' THEN roas END) AS target_roas\n",
+        "FROM workspace.ad_bidding.policy_comparison"
+      ]
+    },
+    {
+      "name": "kpi_ab",
+      "displayName": "Online KPIs",
+      "queryLines": [
+        "SELECT MAX(CASE WHEN arm = 'treatment' THEN conversions END) / MAX(CASE WHEN arm = 'control' THEN conversions END) - 1 AS ab_lift\n",
+        "FROM workspace.ad_bidding.ab_experiments\n",
+        "WHERE experiment = 'v2_guardrail_tuned'"
+      ]
+    },
+    {
+      "name": "shading",
+      "displayName": "Bid Shading",
+      "queryLines": [
+        "SELECT shade_s, expected_profit, platform_revenue, win_rate\n",
+        "FROM workspace.ad_bidding.bid_shading\n",
+        "ORDER BY shade_s"
+      ]
+    },
+    {
+      "name": "ope",
+      "displayName": "OPE Estimates",
+      "queryLines": [
+        "SELECT CASE estimator WHEN 'naive DM (won-only GBM)' THEN 'Naive DM (won-only)' WHEN 'censoring-aware DM (Tobit EM)' THEN 'Tobit-EM censoring-aware' WHEN 'overlap DR (observed + Tobit)' THEN 'Overlap DR' ELSE estimator END AS estimator,\n",
+        "conversions, spend, revenue, profit, bias_conv_pct, bias_profit_pct, cpa\n",
+        "FROM workspace.ad_bidding.ope_estimates"
+      ]
+    },
+    {
+      "name": "ope_exp",
+      "displayName": "OPE Exploration",
+      "queryLines": [
+        "SELECT exploration_eps, price_observed_frac, bias_conv_pct, bias_profit_pct,\n",
+        "est_conversions, true_conversions, est_profit, true_profit\n",
+        "FROM workspace.ad_bidding.ope_exploration\n",
+        "ORDER BY exploration_eps"
+      ]
+    },
+    {
+      "name": "smoke",
+      "displayName": "Live Serving Smoke Grid",
+      "queryLines": [
+        "SELECT placement, device, campaign_id, user_affinity, ad_relevance, creative_quality,\n",
+        "pctr_live, pcvr_live, bid_live, pctr_latency_ms, cvr_latency_ms\n",
+        "FROM workspace.ad_bidding.serving_smoke"
+      ]
+    },
+    {
+      "name": "serving_kpi",
+      "displayName": "Live Serving KPIs",
+      "queryLines": [
+        "SELECT AVG(bid_live) AS mean_bid, MAX(bid_live) AS max_bid, MIN(bid_live) AS min_bid,\n",
+        "AVG(pctr_latency_ms) AS pctr_ms, AVG(cvr_latency_ms) AS pcvr_ms, COUNT(*) AS scenarios\n",
+        "FROM workspace.ad_bidding.serving_smoke"
+      ]
+    },
+    {
+      "name": "device_probs",
+      "displayName": "Live Probabilities by Device",
+      "queryLines": [
+        "SELECT device, 'pCTR' AS metric, AVG(pctr_live) AS prob\n",
+        "FROM workspace.ad_bidding.serving_smoke GROUP BY device\n",
+        "UNION ALL\n",
+        "SELECT device, 'pCVR' AS metric, AVG(pcvr_live) AS prob\n",
+        "FROM workspace.ad_bidding.serving_smoke GROUP BY device"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "policy_page",
+      "displayName": "Policy Comparison",
+      "layout": [
+        {
+          "widget": {
+            "name": "page_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Ad Bidding — Multi-Objective Policy Comparison\n",
+                "Offline auction-replay results on 4M simulated auctions (holdout months 9–11, post regime-shift, equal $3,701/day budget): ML value-based bidding vs the fixed-bid incumbent, across Clicks / Conversions / CPA / ROAS objectives."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_conv_lift",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "kpi_policy",
+                  "fields": [
+                    {
+                      "name": "conv_lift",
+                      "expression": "AVG(`conv_lift`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Conversions lift — ML vs incumbent (offline)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "conv_lift",
+                  "displayName": "Conversions lift",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_cpa_cut",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "kpi_policy",
+                  "fields": [
+                    {
+                      "name": "cpa_cut",
+                      "expression": "AVG(`cpa_cut`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "CPA reduction — ML conversion policy",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "cpa_cut",
+                  "displayName": "CPA reduction",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_ab_lift",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "kpi_ab",
+                  "fields": [
+                    {
+                      "name": "ab_lift",
+                      "expression": "AVG(`ab_lift`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Online A/B lift (re-tuned λ=462 — SHIPPED)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "ab_lift",
+                  "displayName": "A/B conversion lift",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_roas",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "kpi_policy",
+                  "fields": [
+                    {
+                      "name": "target_roas",
+                      "expression": "AVG(`target_roas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Target-ROAS policy ROAS (4x target)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "target_roas",
+                  "displayName": "ROAS",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_conversions",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "policies",
+                  "fields": [
+                    {
+                      "name": "policy",
+                      "expression": "`policy`"
+                    },
+                    {
+                      "name": "conversions",
+                      "expression": "SUM(`conversions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Conversions by policy (offline replay)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "policy",
+                  "displayName": "Policy",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "conversions"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "conversions",
+                  "displayName": "Conversions",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_cpa",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "policies",
+                  "fields": [
+                    {
+                      "name": "policy",
+                      "expression": "`policy`"
+                    },
+                    {
+                      "name": "cpa_avg",
+                      "expression": "AVG(`cpa`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Cost per acquisition by policy",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "policy",
+                  "displayName": "Policy",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure",
+                      "measure": {
+                        "fieldName": "cpa_avg"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "cpa_avg",
+                  "displayName": "CPA",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 5,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_roas",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "policies",
+                  "fields": [
+                    {
+                      "name": "policy",
+                      "expression": "`policy`"
+                    },
+                    {
+                      "name": "roas_avg",
+                      "expression": "AVG(`roas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "ROAS by policy",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "policy",
+                  "displayName": "Policy",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "roas_avg"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "roas_avg",
+                  "displayName": "ROAS",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 5,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "policy_table",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "policies",
+                  "fields": [
+                    {
+                      "name": "policy",
+                      "expression": "`policy`"
+                    },
+                    {
+                      "name": "impressions",
+                      "expression": "`impressions`"
+                    },
+                    {
+                      "name": "win_rate",
+                      "expression": "`win_rate`"
+                    },
+                    {
+                      "name": "clicks",
+                      "expression": "`clicks`"
+                    },
+                    {
+                      "name": "conversions",
+                      "expression": "`conversions`"
+                    },
+                    {
+                      "name": "spend",
+                      "expression": "`spend`"
+                    },
+                    {
+                      "name": "revenue",
+                      "expression": "`revenue`"
+                    },
+                    {
+                      "name": "cpc",
+                      "expression": "`cpc`"
+                    },
+                    {
+                      "name": "cpa",
+                      "expression": "`cpa`"
+                    },
+                    {
+                      "name": "roas",
+                      "expression": "`roas`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Policy comparison — full metrics (equal daily budget, months 9–11)",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "policy",
+                    "displayName": "Policy"
+                  },
+                  {
+                    "fieldName": "impressions",
+                    "displayName": "Impressions"
+                  },
+                  {
+                    "fieldName": "win_rate",
+                    "displayName": "Win rate"
+                  },
+                  {
+                    "fieldName": "clicks",
+                    "displayName": "Clicks"
+                  },
+                  {
+                    "fieldName": "conversions",
+                    "displayName": "Conversions"
+                  },
+                  {
+                    "fieldName": "spend",
+                    "displayName": "Spend"
+                  },
+                  {
+                    "fieldName": "revenue",
+                    "displayName": "Revenue"
+                  },
+                  {
+                    "fieldName": "cpc",
+                    "displayName": "CPC"
+                  },
+                  {
+                    "fieldName": "cpa",
+                    "displayName": "CPA"
+                  },
+                  {
+                    "fieldName": "roas",
+                    "displayName": "ROAS"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 4
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              },
+              "rowsPerPage": 10,
+              "displayRowNumbers": false
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "evaluation_page",
+      "displayName": "Online Evaluation & Robustness",
+      "layout": [
+        {
+          "widget": {
+            "name": "eval_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Online evaluation & robustness\n",
+                "Two A/B experiments on fresh traffic (500K auctions/arm, budget-paced, per-auction Bernoulli outcomes): v1 with max-aggressive λ failed its CPA guardrail (DO NOT SHIP); v2 with guardrail-tuned λ=462 shipped. Monthly slices show the target-ROAS policy stable across the post-shift holdout."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "ab_conv_bar",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ab",
+                  "fields": [
+                    {
+                      "name": "experiment",
+                      "expression": "`experiment`"
+                    },
+                    {
+                      "name": "arm",
+                      "expression": "`arm`"
+                    },
+                    {
+                      "name": "conversions",
+                      "expression": "SUM(`conversions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "A/B experiments: conversions by arm",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "experiment",
+                  "displayName": "Experiment",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "conversions",
+                  "displayName": "Conversions",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "arm",
+                  "displayName": "Arm",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "mark": {
+                "layout": "group"
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "ab_cpa_bar",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ab",
+                  "fields": [
+                    {
+                      "name": "experiment",
+                      "expression": "`experiment`"
+                    },
+                    {
+                      "name": "arm",
+                      "expression": "`arm`"
+                    },
+                    {
+                      "name": "cpa_avg",
+                      "expression": "AVG(`cpa`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "A/B experiments: CPA by arm",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "experiment",
+                  "displayName": "Experiment",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "cpa_avg",
+                  "displayName": "CPA",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "arm",
+                  "displayName": "Arm",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "mark": {
+                "layout": "group"
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "monthly_line",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "monthly",
+                  "fields": [
+                    {
+                      "name": "month",
+                      "expression": "`month`"
+                    },
+                    {
+                      "name": "roas_avg",
+                      "expression": "AVG(`roas`)"
+                    },
+                    {
+                      "name": "cpa_avg",
+                      "expression": "AVG(`cpa`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Target-ROAS policy: monthly stability (months 9–11)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "month",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "roas_avg",
+                        "displayName": "ROAS (x)"
+                      }
+                    ]
+                  },
+                  "secondary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "cpa_avg",
+                        "displayName": "CPA ($)"
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "lambda_scatter",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "lambda_grid",
+                  "fields": [
+                    {
+                      "name": "lam",
+                      "expression": "`lam`"
+                    },
+                    {
+                      "name": "conversions",
+                      "expression": "`conversions`"
+                    },
+                    {
+                      "name": "cpa",
+                      "expression": "`cpa`"
+                    },
+                    {
+                      "name": "role",
+                      "expression": "`role`"
+                    },
+                    {
+                      "name": "passes_cpa_cap",
+                      "expression": "`passes_cpa_cap`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "frame": {
+                "title": "λ trade-off: conversions vs aggressiveness (validation window)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "lam",
+                  "displayName": "λ multiplier",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "conversions",
+                  "displayName": "Conversions",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "role",
+                  "displayName": "Selected λ",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "extra": [
+                  {
+                    "fieldName": "cpa",
+                    "displayName": "CPA"
+                  },
+                  {
+                    "fieldName": "passes_cpa_cap",
+                    "displayName": "Passes CPA cap"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "ab_table",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ab",
+                  "fields": [
+                    {
+                      "name": "experiment",
+                      "expression": "`experiment`"
+                    },
+                    {
+                      "name": "arm",
+                      "expression": "`arm`"
+                    },
+                    {
+                      "name": "bid_policy",
+                      "expression": "`bid_policy`"
+                    },
+                    {
+                      "name": "impressions",
+                      "expression": "`impressions`"
+                    },
+                    {
+                      "name": "conversions",
+                      "expression": "`conversions`"
+                    },
+                    {
+                      "name": "spend",
+                      "expression": "`spend`"
+                    },
+                    {
+                      "name": "cpa",
+                      "expression": "`cpa`"
+                    },
+                    {
+                      "name": "roas",
+                      "expression": "`roas`"
+                    },
+                    {
+                      "name": "z_score",
+                      "expression": "`z_score`"
+                    },
+                    {
+                      "name": "srm_p",
+                      "expression": "`srm_p`"
+                    },
+                    {
+                      "name": "decision",
+                      "expression": "`decision`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "A/B experiment summary (500K auctions per arm, α=0.05)",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "experiment",
+                    "displayName": "Experiment"
+                  },
+                  {
+                    "fieldName": "arm",
+                    "displayName": "Arm"
+                  },
+                  {
+                    "fieldName": "bid_policy",
+                    "displayName": "Bid policy"
+                  },
+                  {
+                    "fieldName": "impressions",
+                    "displayName": "Impressions"
+                  },
+                  {
+                    "fieldName": "conversions",
+                    "displayName": "Conversions"
+                  },
+                  {
+                    "fieldName": "spend",
+                    "displayName": "Spend"
+                  },
+                  {
+                    "fieldName": "cpa",
+                    "displayName": "CPA"
+                  },
+                  {
+                    "fieldName": "roas",
+                    "displayName": "ROAS"
+                  },
+                  {
+                    "fieldName": "z_score",
+                    "displayName": "z-score"
+                  },
+                  {
+                    "fieldName": "srm_p",
+                    "displayName": "SRM p"
+                  },
+                  {
+                    "fieldName": "decision",
+                    "displayName": "Decision"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column",
+                    "field": {
+                      "index": 0
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              },
+              "rowsPerPage": 10,
+              "displayRowNumbers": false
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "ope_page",
+      "displayName": "Mechanism Design & OPE",
+      "layout": [
+        {
+          "widget": {
+            "name": "ope_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Mechanism design & off-policy evaluation\n",
+                "Left: under first-price rules, truthful bidding earns $0 — shading to ~0.70× value restores advertiser profit while platform revenue falls with every shade. Right: evaluating the shipped conversion policy from a censored log (the incumbent's wins reveal the clearing price on only 35.6% of auctions) — naive and Tobit-EM direct methods overstate conversions ~40%, and ε price-exploration in the logger is what collapses the profit bias from −41% to −3.5%."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "shade_line",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "shading",
+                  "fields": [
+                    {
+                      "name": "shade_s",
+                      "expression": "`shade_s`"
+                    },
+                    {
+                      "name": "expected_profit",
+                      "expression": "`expected_profit`"
+                    },
+                    {
+                      "name": "platform_revenue",
+                      "expression": "`platform_revenue`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "First-price bid shading: advertiser profit vs platform revenue",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "shade_s",
+                  "displayName": "Shade factor s",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "expected_profit",
+                        "displayName": "Advertiser profit ($)"
+                      }
+                    ]
+                  },
+                  "secondary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "platform_revenue",
+                        "displayName": "Platform revenue ($)"
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "ope_table",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ope",
+                  "fields": [
+                    {
+                      "name": "estimator",
+                      "expression": "`estimator`"
+                    },
+                    {
+                      "name": "conversions",
+                      "expression": "`conversions`"
+                    },
+                    {
+                      "name": "cpa",
+                      "expression": "`cpa`"
+                    },
+                    {
+                      "name": "profit",
+                      "expression": "`profit`"
+                    },
+                    {
+                      "name": "bias_conv_pct",
+                      "expression": "`bias_conv_pct`"
+                    },
+                    {
+                      "name": "bias_profit_pct",
+                      "expression": "`bias_profit_pct`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Off-policy evaluation from a censored log (oracle = un-censored replay)",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "estimator",
+                    "displayName": "Estimator"
+                  },
+                  {
+                    "fieldName": "conversions",
+                    "displayName": "Conversions"
+                  },
+                  {
+                    "fieldName": "cpa",
+                    "displayName": "CPA"
+                  },
+                  {
+                    "fieldName": "profit",
+                    "displayName": "Profit"
+                  },
+                  {
+                    "fieldName": "bias_conv_pct",
+                    "displayName": "Conv bias %"
+                  },
+                  {
+                    "fieldName": "bias_profit_pct",
+                    "displayName": "Profit bias %"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              },
+              "rowsPerPage": 10,
+              "displayRowNumbers": false
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "ope_bias_bar",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ope",
+                  "fields": [
+                    {
+                      "name": "estimator",
+                      "expression": "`estimator`"
+                    },
+                    {
+                      "name": "bias_conv_pct",
+                      "expression": "AVG(`bias_conv_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "OPE conversion bias by estimator (oracle = 0%)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "estimator",
+                  "displayName": "Estimator",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 5
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "bias_conv_pct"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "bias_conv_pct",
+                  "displayName": "Bias (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "exploration_line",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ope_exp",
+                  "fields": [
+                    {
+                      "name": "exploration_eps",
+                      "expression": "`exploration_eps`"
+                    },
+                    {
+                      "name": "bias_conv_pct",
+                      "expression": "`bias_conv_pct`"
+                    },
+                    {
+                      "name": "bias_profit_pct",
+                      "expression": "`bias_profit_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Logger price-exploration ε vs OPE bias",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "exploration_eps",
+                  "displayName": "Exploration ε",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "bias_conv_pct",
+                        "displayName": "Conversion bias (%)"
+                      }
+                    ]
+                  },
+                  "secondary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "bias_profit_pct",
+                        "displayName": "Profit bias (%)"
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "serving_page",
+      "displayName": "Live Serving & Impact KPIs",
+      "layout": [
+        {
+          "widget": {
+            "name": "serving_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Live serving & impact KPIs\n",
+                "Both pCTR / pCVR models are deployed as UC registered model v2 (workspace.ad_bidding.pctr_hgb / pcvr_hgb) on CPU endpoints pctr-hgb-serving and pcvr-hgb-serving, now serving class-1 probabilities instead of class labels (v1 returned class labels — the all-zero defect, fixed and re-verified). A 64-scenario smoke grid (4 placements × 8 campaigns × 2 devices, holdout month 11) was scored through the live endpoints: every scenario returns nonzero probabilities, value-based bids (pCTR × pCVR × E[order value $109.98]) span $1.48–$2.13 with mean $1.85, at ~38 ms average per-request latency."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_mean_bid",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "serving_kpi",
+                  "fields": [
+                    {
+                      "name": "mean_bid",
+                      "expression": "AVG(`mean_bid`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Mean live bid (value-based)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "mean_bid",
+                  "displayName": "Mean live bid",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_max_bid",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "serving_kpi",
+                  "fields": [
+                    {
+                      "name": "max_bid",
+                      "expression": "AVG(`max_bid`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Max live bid across 64 scenarios",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "max_bid",
+                  "displayName": "Max live bid",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_pctr_latency",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "serving_kpi",
+                  "fields": [
+                    {
+                      "name": "pctr_ms",
+                      "expression": "AVG(`pctr_ms`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "pCTR endpoint latency (avg ms)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "pctr_ms",
+                  "displayName": "pCTR latency (ms)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_pcvr_latency",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "serving_kpi",
+                  "fields": [
+                    {
+                      "name": "pcvr_ms",
+                      "expression": "AVG(`pcvr_ms`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "pCVR endpoint latency (avg ms)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "pcvr_ms",
+                  "displayName": "pCVR latency (ms)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_bid_placement",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "smoke",
+                  "fields": [
+                    {
+                      "name": "placement",
+                      "expression": "`placement`"
+                    },
+                    {
+                      "name": "bid_avg",
+                      "expression": "AVG(`bid_live`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Mean live bid by placement",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "placement",
+                  "displayName": "Placement",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "bid_avg"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "bid_avg",
+                  "displayName": "Mean live bid",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_bid_campaign",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "smoke",
+                  "fields": [
+                    {
+                      "name": "campaign_id",
+                      "expression": "`campaign_id`"
+                    },
+                    {
+                      "name": "bid_avg",
+                      "expression": "AVG(`bid_live`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Mean live bid by campaign",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "campaign_id",
+                  "displayName": "Campaign",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 8
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "bid_avg"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "bid_avg",
+                  "displayName": "Mean live bid",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 5,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_probs_device",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "device_probs",
+                  "fields": [
+                    {
+                      "name": "device",
+                      "expression": "`device`"
+                    },
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "prob_avg",
+                      "expression": "AVG(`prob`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Live predicted probabilities by device",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "device",
+                  "displayName": "Device",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "prob_avg",
+                  "displayName": "Predicted probability",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "metric",
+                  "displayName": "Metric",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "mark": {
+                "layout": "group"
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 5,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "pivot_bid_pc",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "smoke",
+                  "fields": [
+                    {
+                      "name": "placement",
+                      "expression": "`placement`"
+                    },
+                    {
+                      "name": "campaign_id",
+                      "expression": "`campaign_id`"
+                    },
+                    {
+                      "name": "bid_avg",
+                      "expression": "AVG(`bid_live`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 4,
+              "widgetType": "pivot",
+              "frame": {
+                "title": "Live bid heatmap — placement × campaign (mean $)",
+                "showTitle": true
+              },
+              "encodings": {
+                "rows": {
+                  "fields": [
+                    {
+                      "fieldName": "placement",
+                      "scale": {
+                        "type": "categorical"
+                      }
+                    }
+                  ]
+                },
+                "columns": {
+                  "fields": [
+                    {
+                      "fieldName": "campaign_id",
+                      "scale": {
+                        "type": "categorical"
+                      }
+                    }
+                  ]
+                },
+                "cells": {
+                  "displayAs": "rows",
+                  "fields": [
+                    {
+                      "fieldName": "bid_avg",
+                      "cellType": "text"
+                    }
+                  ]
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "smoke_table",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "smoke",
+                  "fields": [
+                    {
+                      "name": "placement",
+                      "expression": "`placement`"
+                    },
+                    {
+                      "name": "campaign_id",
+                      "expression": "`campaign_id`"
+                    },
+                    {
+                      "name": "device",
+                      "expression": "`device`"
+                    },
+                    {
+                      "name": "pctr_live",
+                      "expression": "`pctr_live`"
+                    },
+                    {
+                      "name": "pcvr_live",
+                      "expression": "`pcvr_live`"
+                    },
+                    {
+                      "name": "bid_live",
+                      "expression": "`bid_live`"
+                    },
+                    {
+                      "name": "pctr_latency_ms",
+                      "expression": "`pctr_latency_ms`"
+                    },
+                    {
+                      "name": "cvr_latency_ms",
+                      "expression": "`cvr_latency_ms`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Live smoke grid — 64 scenarios scored through the endpoints",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "placement",
+                    "displayName": "Placement"
+                  },
+                  {
+                    "fieldName": "campaign_id",
+                    "displayName": "Campaign"
+                  },
+                  {
+                    "fieldName": "device",
+                    "displayName": "Device"
+                  },
+                  {
+                    "fieldName": "pctr_live",
+                    "displayName": "pCTR (live)"
+                  },
+                  {
+                    "fieldName": "pcvr_live",
+                    "displayName": "pCVR (live)"
+                  },
+                  {
+                    "fieldName": "bid_live",
+                    "displayName": "Bid (live)"
+                  },
+                  {
+                    "fieldName": "pctr_latency_ms",
+                    "displayName": "pCTR latency (ms)"
+                  },
+                  {
+                    "fieldName": "cvr_latency_ms",
+                    "displayName": "pCVR latency (ms)"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 5
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              },
+              "rowsPerPage": 10,
+              "displayRowNumbers": false
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 10,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ]
+}
