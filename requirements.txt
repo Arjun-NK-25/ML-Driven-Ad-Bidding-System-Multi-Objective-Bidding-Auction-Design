@@ -1,0 +1,13 @@
+# Core ML stack for the ad bidding models and policy experiments.
+# Versions mirror the Databricks runtime used to train and log the models.
+scikit-learn==1.7.2
+pandas==2.3.3
+numpy==2.3.4
+scipy==1.16.3
+cloudpickle==3.1.1
+
+# MLflow ships with Databricks runtimes; pin a range for local reproduction.
+mlflow>=2.9,<4
+
+# Plotting for the results figures in docs/screenshots/
+matplotlib>=3.8
