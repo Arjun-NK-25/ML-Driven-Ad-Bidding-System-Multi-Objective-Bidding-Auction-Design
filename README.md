@@ -1,5 +1,7 @@
 # ML-Driven Ad Bidding System — Multi-Objective Bidding & Auction Design
 
+![CI](https://github.com/Arjun-NK-25/ML-Driven-Ad-Bidding-System-Multi-Objective-Bidding-Auction-Design/actions/workflows/ci.yml/badge.svg)
+
 End-to-end bidding platform on Databricks: trains pCTR/pCVR models over 4M simulated
 auctions (12 months, with a +40% cost regime shift), optimizes bids across Clicks /
 Conversions / CPA / ROAS objectives, validates with online A/B tests, and serves both
@@ -46,12 +48,25 @@ Databricks (Spark, Unity Catalog, Model Serving, MLflow, AI/BI Dashboards) · sc
 
 Full-page captures of the 4-page AI/BI dashboard live in `docs/screenshots/`:
 
-| Page | Image |
-| --- | --- |
-| Policy Comparison | ![Policy Comparison](docs/screenshots/policy-comparison.png) |
-| Online Evaluation & Robustness | ![Online Evaluation](docs/screenshots/online-evaluation.png) |
-| Mechanism Design & OPE | ![Mechanism Design & OPE](docs/screenshots/mechanism-design-ope.png) |
-| Live Serving & Impact KPIs | ![Live Serving](docs/screenshots/live-serving.png) |
+### Policy Comparison
+![Policy Comparison](docs/screenshots/policy-comparison.png)
+
+*Headline outcomes at a glance: +67% conversions vs the fixed-bid incumbent, −22% CPA, +187% online A/B lift for the shipped guardrail-tuned policy, and 4.43x ROAS from the target-ROAS policy. Per-policy bars compare conversions, CPA and ROAS; the table gives the full replay metrics per policy under an equal $3,701/day budget on holdout months 9–11.*
+
+### Online Evaluation & Robustness
+![Online Evaluation](docs/screenshots/online-evaluation.png)
+
+*The two-experiment story: v1 (max-aggressive λ=5,000) failed its CPA guardrail — DO NOT SHIP despite the lift; v2 (guardrail-tuned λ=462) shipped at +187% conversions with CPA $216.77 vs $328.88 control. Charts show conversions and CPA by arm, target-ROAS monthly stability (months 9–11), and the λ trade-off scatter; the summary table carries z-scores, SRM p-values and ship decisions.*
+
+### Mechanism Design & OPE
+![Mechanism Design & OPE](docs/screenshots/mechanism-design-ope.png)
+
+*Left: first-price bid shading — truthful bidding earns $0; shading to s≈0.70 restores ~$6.4K advertiser profit while platform revenue falls with every shade. Right: off-policy evaluation from a censored log (clearing price visible on only 35.6% of auctions) — naive and Tobit-EM direct methods overstate conversions ~+40%, and ε price-exploration in the logger collapses the profit bias from −41% to −3.5%.*
+
+### Live Serving & Impact KPIs
+![Live Serving](docs/screenshots/live-serving.png)
+
+*Live endpoint health after the v2 probability fix: mean bid $1.85, max $2.13 across the 64-scenario smoke grid, ~38 ms average pCTR/pCVR latency. Value-based bids by placement and campaign, predicted probabilities by device (mobile pCTR 0.160 > desktop 0.130), the placement × campaign bid heatmap, and the full 64-scenario table scored through the live endpoints.*
 
 ## Results data
 
