@@ -41,3 +41,29 @@ Databricks (Spark, Unity Catalog, Model Serving, MLflow, AI/BI Dashboards) · sc
 | Bid shading | s=0.70 → $6.4K profit vs $0 truthful under first-price |
 | OPE | ε-exploration cuts profit bias −41% → −3.5% |
 | Live serving | ~38 ms/request, bids $1.48–$2.13 on 64-scenario grid |
+
+## Dashboard screenshots
+
+Full-page captures of the 4-page AI/BI dashboard live in `docs/screenshots/`:
+
+| Page | Image |
+| --- | --- |
+| Policy Comparison | ![Policy Comparison](docs/screenshots/policy-comparison.png) |
+| Online Evaluation & Robustness | ![Online Evaluation](docs/screenshots/online-evaluation.png) |
+| Mechanism Design & OPE | ![Mechanism Design & OPE](docs/screenshots/mechanism-design-ope.png) |
+| Live Serving & Impact KPIs | ![Live Serving](docs/screenshots/live-serving.png) |
+
+## Results data
+
+All governed result tables (`workspace.ad_bidding.*`) backing the dashboard are exported as CSVs in `results/`:
+
+| File | Rows | Contents |
+| --- | --- | --- |
+| `policy_comparison.csv` | 5 | Offline replay metrics per policy (impressions, clicks, conversions, spend, CPA, ROAS) |
+| `lambda_tradeoff.csv` | 30 | Conversions vs aggressiveness across the λ grid |
+| `roas_policy_monthly.csv` | 3 | Target-ROAS policy stability by month |
+| `ab_experiments.csv` | 4 | Online A/B summary (both experiments, both arms) |
+| `bid_shading.csv` | 15 | Advertiser profit vs platform revenue by shade factor |
+| `ope_estimates.csv` | 4 | Off-policy estimator bias vs oracle |
+| `ope_exploration.csv` | 5 | OPE bias vs logger exploration ε |
+| `serving_smoke.csv` | 64 | Live endpoint smoke grid (64 scenarios: probabilities, bids, latency) |

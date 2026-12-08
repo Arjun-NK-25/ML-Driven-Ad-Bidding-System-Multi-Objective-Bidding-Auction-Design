@@ -1,0 +1,5 @@
+experiment,arm,bid_policy,impressions,clicks,conversions,spend,revenue,cpa,roas,conv_rate_per_opp,z_score,p_value,srm_p,decision
+v1_aggressive,control,fixed bid $0.95,178277,5873,432,120087.8,46136.42,277.98,0.38,0.000864,15.29,0.0,0.714,DO NOT SHIP
+v1_aggressive,treatment,"value bidding lambda=5,000",135637,10696,1013,311012.02,109561.29,307.02,0.35,0.002025,15.29,0.0,0.714,DO NOT SHIP
+v2_guardrail_tuned,control,fixed bid $0.95,178065,5999,365,120039.44,39137.05,328.88,0.33,0.000731,18.19,0.0,0.522,SHIP
+v2_guardrail_tuned,treatment,value bidding lambda=462,181679,11251,1049,227387.44,114541.73,216.77,0.5,0.002097,18.19,0.0,0.522,SHIP

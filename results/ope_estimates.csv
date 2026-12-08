@@ -1,0 +1,5 @@
+estimator,conversions,spend,revenue,profit,bias_conv_pct,bias_profit_pct,cpa
+oracle (true costs),2034.94,455201.74,224054.45,-231147.29,0.0,0.0,223.69
+naive DM (won-only GBM),2854.64,450216.5,314304.25,-135912.25,40.3,-41.2,157.71
+censoring-aware DM (Tobit EM),2849.01,449943.96,313688.77,-136255.19,40.0,-41.1,157.93
+overlap DR (observed + Tobit),2738.97,409900.7,301570.28,-108330.42,34.6,-53.1,149.66
